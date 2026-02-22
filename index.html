@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Management</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: linear-gradient(to right, #667eea, #764ba2);
+            padding: 20px;
+            color: white;
+        }
+
+        h2, h3 {
+            text-align: center;
+        }
+
+        form {
+            background: black;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 400px;
+            margin: auto;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0 15px 0;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 30px;
+            border-collapse: collapse;
+            background: black;
+            color: white;
+        }
+
+        th {
+            background: purple;
+            color: white;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #ddd;
+        }
+
+        button {
+            padding: 6px 12px;
+            margin: 3px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .save-btn { background: #28a745; color: white; }
+        .clear-btn { background: #6c757d; color: white; }
+        .search-btn { background: #17a2b8; color: white; }
+        .reset-btn { background: #ffc107; color: black; }
+        .edit-btn { background: #007bff; color: white; }
+        .delete-btn { background: #dc357d; color: white; }
+
+        button:hover { opacity: 0.8; } 
+
+    </style>
+</head>
+
+<body>
+
+<h2>Student Management</h2>
+
+<!-- FORM -->
+<h3>Add / Update Student</h3>
+
+<form id="studentForm">
+    <input type="hidden" id="studentId">
+
+    <label>Name:</label>
+    <input type="text" id="name" required>
+
+    <label>Email:</label>
+    <input type="email" id="email" required>
+
+    <label>Course:</label>
+    <input type="text" id="course" required>
+
+    <button type="submit" class="save-btn">Save</button>
+    <button type="button" class="clear-btn" onclick="clearForm()">Clear</button>
+</form>
+
+<hr>
+
+<!-- SEARCH -->
+<h3>Search Student</h3>
+<input type="text" id="searchInput" placeholder="Enter name to search">
+<button class="search-btn" onclick="searchStudent()">Search</button>
+<button class="reset-btn" onclick="loadStudents()">Reset</button>
+
+<!-- TABLE -->
+<h3>All Students</h3>
+
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Course</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="studentTableBody"></tbody>
+</table>
+
+<script>
+
+// 🔹 FORM SUBMIT HANDLER
+document.getElementById("studentForm").addEventListener("submit", function(e) {
+    e.preventDefault();   // ❗ VERY IMPORTANT (Stops page refresh)
+    saveStudent();
+});
+
+
+// 🔹 CREATE or UPDATE
+function saveStudent() {
+
+    const id = document.getElementById("studentId").value;
+    const name = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const course = document.getElementById("course").value.trim();
+
+    if (!name || !email || !course) {
+        alert("All fields required!");
+        return;
+    }
+
+    const student = { name, email, course };
+
+    if (id) {
+        // UPDATE
+        fetch(`http://localhost:8080/students/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(student)
+        })
+        .then(() => {
+            alert("Updated Successfully");
+            clearForm();
+            loadStudents();
+        });
+    } else {
+        // CREATE
+        fetch("http://localhost:8080/students", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(student)
+        })
+        .then(() => {
+            alert("Created Successfully");
+            clearForm();
+            loadStudents();
+        });
+    }
+}
+
+
+// 🔹 LOAD ALL
+function loadStudents() {
+
+    fetch("http://localhost:8080/students")
+        .then(res => res.json())
+        .then(data => {
+
+            const tableBody = document.getElementById("studentTableBody");
+            tableBody.innerHTML = "";
+
+            data.forEach(student => {
+
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>${student.id}</td>
+                        <td>${student.name}</td>
+                        <td>${student.email}</td>
+                        <td>${student.course}</td>
+                        <td>
+                            <button class="edit-btn"
+                                onclick="editStudent(${student.id}, '${student.name}', '${student.email}', '${student.course}')">
+                                Edit
+                            </button>
+                            <button class="delete-btn"
+                                onclick="deleteStudent(${student.id})">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        });
+}
+
+
+// 🔹 EDIT
+function editStudent(id, name, email, course) {
+    document.getElementById("studentId").value = id;
+    document.getElementById("name").value = name;
+    document.getElementById("email").value = email;
+    document.getElementById("course").value = course;
+}
+
+
+// 🔹 DELETE
+function deleteStudent(id) {
+
+    if (!confirm("Are you sure?")) return;
+
+    fetch(`http://localhost:8080/students/${id}`, {
+        method: "DELETE"
+    })
+    .then(() => {
+        alert("Deleted Successfully");
+        loadStudents();
+    });
+}
+
+
+// 🔹 SEARCH
+function searchStudent() {
+
+    const searchValue = document.getElementById("searchInput").value.toLowerCase();
+
+    fetch("http://localhost:8080/students")
+        .then(res => res.json())
+        .then(data => {
+
+            const tableBody = document.getElementById("studentTableBody");
+            tableBody.innerHTML = "";
+
+            const filtered = data.filter(s =>
+                s.name.toLowerCase().includes(searchValue)
+            );
+
+            if (filtered.length === 0) {
+                tableBody.innerHTML = "<tr><td colspan='5'>No students found</td></tr>";
+                return;
+            }
+
+            filtered.forEach(student => {
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>${student.id}</td>
+                        <td>${student.name}</td>
+                        <td>${student.email}</td>
+                        <td>${student.course}</td>
+                        <td>
+                            <button class="edit-btn"
+                                onclick="editStudent(${student.id}, '${student.name}', '${student.email}', '${student.course}')">
+                                Edit
+                            </button>
+                            <button class="delete-btn"
+                                onclick="deleteStudent(${student.id})">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        });
+}
+
+
+// 🔹 CLEAR FORM
+function clearForm() {
+    document.getElementById("studentId").value = "";
+    document.getElementById("name").value = "";
+    document.getElementById("email").value = "";
+    document.getElementById("course").value = "";
+}
+
+
+// 🔹 AUTO LOAD
+window.onload = loadStudents;
+
+</script>
+
+</body>
+</html>
